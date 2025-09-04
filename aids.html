@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AidAtlas - Real-Time Emergency Mapping & Assistance</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        :root {
+            --primary: #0d6efd;
+            --emergency: #dc3545;
+            --warning: #ffc107;
+            --success: #198754;
+            --light-bg: #f8f9fa;
+            --dark-bg: #212529;
+            --gray: #6c757d;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--light-bg);
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .navbar {
+            background-color: var(--dark-bg);
+            color: white;
+            padding: 1rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: var(--emergency);
+        }
+        
+        .nav-brand i {
+            margin-right: 0.5rem;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 1.5rem;
+        }
+        
+        .nav-link {
+            color: white;
+            text-decoration: none;
+            padding: 0.5rem;
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        
+        .nav-link:hover, .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        
+        .nav-controls {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .btn-report {
+            background-color: transparent;
+            border: 1px solid white;
+            color: white;
+        }
+        
+        .btn-login, .btn-user {
+            background-color: var(--success);
+            color: white;
+        }
+        
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+        
+        .alert-banner {
+            background-color: #ffcccc;
+            border-left: 5px solid var(--emergency);
+            padding: 0.75rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+        
+        .alert-content {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .alert-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .view {
+            display: block;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .view-header {
+            margin-bottom: 1.5rem;
+        }
+        
+        .view-header h1 {
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        .view-header p {
+            color: var(--gray);
+            margin-bottom: 1rem;
+        }
+        
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .toggle-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .toggle-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .content-area {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+        }
+        
+        .map-container {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            height: 500px;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+        
+        .map-overlay {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            z-index: 2;
+        }
+        
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .card-header {
+            background-color: var(--primary);
+            color: white;
+            padding: 1rem;
+            font-weight: 600;
+        }
+        
+        .card-header i {
+            margin-right: 0.5rem;
+        }
+        
+        .card-body {
+            padding: 1rem;
+        }
+        
+        .info-alert {
+            background-color: #e7f1ff;
+            border-left: 4px solid var(--primary);
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+        }
+        
+        .incident-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        
+        .incident-item {
+            padding: 0.75rem;
+            border-left: 4px solid;
+            border-radius: 4px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+        
+        .incident-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .incident-medical {
+            border-left-color: var(--emergency);
+        }
+        
+        .incident-accident {
+            border-left-color: var(--warning);
+        }
+        
+        .incident-fire {
+            border-left-color: #fd7e14;
+        }
+        
+        .emergency-contact {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+        
+        .emergency-contact h2 {
+            color: var(--emergency);
+            font-size: 2rem;
+        }
+        
+        .safety-tips {
+            list-style: none;
+        }
+        
+        .safety-tips li {
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .safety-tips li:last-child {
+            border-bottom: none;
+        }
+        
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            display: none;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        .modal-body {
+            padding: 1.5rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+            width: 100%;
+            justify-content: center;
+        }
+        
+        .footer {
+            background-color: var(--dark-bg);
+            color: white;
+            padding: 2rem 0 1rem;
+        }
+        
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+        }
+        
+        .footer-section h3, .footer-section h4 {
+            margin-bottom: 1rem;
+        }
+        
+        .footer-section ul {
+            list-style: none;
+        }
+        
+        .footer-section a {
+            color: white;
+            text-decoration: none;
+        }
+        
+        .footer-section a:hover {
+            text-decoration: underline;
+        }
+        
+        .social-links {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .social-links a {
+            font-size: 1.5rem;
+        }
+        
+        .footer-bottom {
+            text-align: center;
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .incident-marker {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        .marker-medical {
+            background-color: var(--emergency);
+            border: 2px solid white;
+            box-shadow: 0 0 10px rgba(220, 53, 69, 0.5);
+        }
+        
+        .marker-accident {
+            background-color: var(--warning);
+            color: black;
+            border: 2px solid white;
+            box-shadow: 0 0 10px rgba(255, 193, 7, 0.5);
+        }
+        
+        .marker-fire {
+            background-color: #fd7e14;
+            border: 2px solid white;
+            box-shadow: 0 0 10px rgba(253, 126, 20, 0.5);
+        }
+        
+        .legend {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+            line-height: 1.8;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid white;
+        }
+        
+        @media (max-width: 768px) {
+            .nav-container {
+                flex-direction: column;
+                gap: 1rem;
+            }
+            
+            .content-area {
+                grid-template-columns: 1fr;
+            }
+            
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <i class="fas fa-map-marked-alt"></i>
+                <span>AidAtlas</span>
+            </div>
+            <div class="nav-links">
+                <a href="#" class="nav-link active" data-view="public">Public Map</a>
+                <a href="#" class="nav-link" data-view="authorized" id="auth-link">Authorized Dashboard</a>
+                <a href="#" class="nav-link" id="about-link">About</a>
+            </div>
+            <div class="nav-controls">
+                <button class="btn btn-report" id="report-btn">
+                    <i class="fas fa-plus-circle"></i> Report Incident
+                </button>
+                <button class="btn btn-login" id="login-btn">
+                    <i class="fas fa-sign-in-alt"></i> Login
+                </button>
+                <div class="user-menu" id="user-menu" style="display: none;">
+                    <button class="btn btn-user">
+                        <i class="fas fa-user-shield"></i> Admin
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Emergency Alert Banner -->
+    <div class="alert-banner" id="alert-banner">
+        <div class="alert-content">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="alert-text">Monsoon alerts active in Kerala and Maharashtra. Stay safe.</span>
+        </div>
+        <button class="alert-close" id="alert-close">&times;</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container">
+        <div class="view" id="public-view">
+            <div class="view-header">
+                <h1>India Emergency Map</h1>
+                <p>View general information about ongoing incidents in your area</p>
+                <div class="view-toggle">
+                    <button class="toggle-btn active" id="map-toggle">
+                        <i class="fas fa-map"></i> Map View
+                    </button>
+                    <button class="toggle-btn" id="list-toggle">
+                        <i class="fas fa-list"></i> List View
+                    </button>
+                </div>
+            </div>
+
+            <div class="content-area">
+                <div class="map-container">
+                    <div id="map"></div>
+                    <div class="map-overlay">
+                        <div class="legend">
+                            <h4>Incident Legend</h4>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: var(--emergency);"></div>
+                                <span>Medical Emergency</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: var(--warning);"></div>
+                                <span>Traffic Accident</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #fd7e14;"></div>
+                                <span>Fire Hazard</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color" style="background-color: #6f42c1;"></div>
+                                <span>Natural Disaster</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar">
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="fas fa-info-circle"></i> Safety Information
+                        </div>
+                        <div class="card-body">
+                            <div class="info-alert">
+                                <strong>Current Alert:</strong> Exercise caution in downtown area due to ongoing emergency response.
+                            </div>
+                            <h3>Recent Incidents</h3>
+                            <div class="incident-list" id="incident-list">
+                                <!-- Incidents will be populated by JavaScript -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="fas fa-shield-alt"></i> Safety Tips
+                        </div>
+                        <div class="card-body">
+                            <div class="emergency-contact">
+                                <p>In case of emergency, call</p>
+                                <h2>112</h2>
+                                <p>India's Emergency Number</p>
+                            </div>
+                            <ul class="safety-tips">
+                                <li>Stay away from ongoing emergency areas</li>
+                                <li>Follow instructions from emergency personnel</li>
+                                <li>Keep emergency routes clear for responders</li>
+                                <li>Monitor weather alerts during monsoon season</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="view hidden" id="authorized-view">
+            <!-- Authorized view content will be populated by JavaScript -->
+        </div>
+    </main>
+
+    <!-- Login Modal -->
+    <div class="modal" id="login-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Authorized Personnel Login</h2>
+                <button class="modal-close" id="login-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form class="auth-form">
+                    <div class="form-group">
+                        <label for="agency">Agency</label>
+                        <select id="agency" required>
+                            <option value="">Select your agency</option>
+                            <option value="police">Police Department</option>
+                            <option value="fire">Fire Department</option>
+                            <option value="hospital">Hospital/EMS</option>
+                            <option value="ndrf">NDRF</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" id="password" required>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="login-submit">Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Incident Modal -->
+    <div class="modal" id="report-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Report Emergency Incident</h2>
+                <button class="modal-close" id="report-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form class="report-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="incident-type">Incident Type</label>
+                            <select id="incident-type" required>
+                                <option value="">Select type</option>
+                                <option value="medical">Medical Emergency</option>
+                                <option value="accident">Traffic Accident</option>
+                                <option value="fire">Fire Hazard</option>
+                                <option value="flood">Flood</option>
+                                <option value="earthquake">Earthquake</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="priority">Priority Level</label>
+                            <select id="priority" required>
+                                <option value="">Select priority</option>
+                                <option value="high">High - Immediate danger</option>
+                                <option value="medium">Medium - Urgent</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="location">Location</label>
+                        <input type="text" id="location" placeholder="Enter address or location" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" rows="3" placeholder="Provide details about the incident" required></textarea>
+                    </div>
+                    <button type="button" class="btn btn-primary" id="report-submit">Submit Report</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>AidAtlas</h3>
+                <p>Real-Time Emergency Mapping & Assistance Platform</p>
+            </div>
+            <div class="footer-section">
+                <h4>Emergency Contacts</h4>
+                <ul>
+                    <li>Police: 100</li>
+                    <li>Fire: 101</li>
+                    <li>Ambulance: 102</li>
+                    <li>Disaster Management: 108</li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Connect With Us</h4>
+                <div class="social-links">
+                    <a href="#"><i class="fab fa-facebook"></i></a>
+                    <a href="#"><i class="fab fa-twitter"></i></a>
+                    <a href="#"><i class="fab fa-instagram"></i></a>
+                </div>
+                <div class="emergency-contact">
+                    <p>National Emergency Number:</p>
+                    <h3>112</h3>
+                </div>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2023 AidAtlas. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script>
+        // Initialize the map centered on India
+        function initMap() {
+            // Create map centered on India
+            const map = L.map('map').setView([20.5937, 78.9629], 5);
+            
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // Add incident markers for various locations in India
+            const incidents = [
+                {
+                    id: 1,
+                    type: 'medical',
+                    position: [28.6139, 77.2090], // Delhi
+                    title: 'Medical Emergency',
+                    description: 'COVID care center at full capacity',
+                    priority: 'high'
+                },
+                {
+                    id: 2,
+                    type: 'accident',
+                    position: [19.0760, 72.8777], // Mumbai
+                    title: 'Major Traffic Accident',
+                    description: 'Multi-vehicle collision on Eastern Express Highway',
+                    priority: 'high'
+                },
+                {
+                    id: 3,
+                    type: 'fire',
+                    position: [13.0827, 80.2707], // Chennai
+                    title: 'Factory Fire',
+                    description: 'Chemical factory fire, evacuations underway',
+                    priority: 'high'
+                },
+                {
+                    id: 4,
+                    type: 'flood',
+                    position: [10.8505, 76.2711], // Kerala
+                    title: 'Flood Alert',
+                    description: 'Monsoon flooding in low-lying areas',
+                    priority: 'medium'
+                },
+                {
+                    id: 5,
+                    type: 'medical',
+                    position: [22.5726, 88.3639], // Kolkata
+                    title: 'Hospital Overflow',
+                    description: 'Local hospital at capacity due to seasonal illness',
+                    priority: 'medium'
+                },
+                {
+                    id: 6,
+                    type: 'accident',
+                    position: [12.9716, 77.5946], // Bangalore
+                    title: 'Traffic Accident',
+                    description: 'Car collision on Outer Ring Road',
+                    priority: 'medium'
+                }
+            ];
+            
+            // Add markers for each incident
+            incidents.forEach(incident => {
+                let markerColor;
+                let iconHtml;
+                
+                switch(incident.type) {
+                    case 'medical':
+                        markerColor = 'var(--emergency)';
+                        iconHtml = '<i class="fas fa-plus"></i>';
+                        break;
+                    case 'accident':
+                        markerColor = 'var(--warning)';
+                        iconHtml = '<i class="fas fa-car-crash"></i>';
+                        break;
+                    case 'fire':
+                        markerColor = '#fd7e14';
+                        iconHtml = '<i class="fas fa-fire"></i>';
+                        break;
+                    case 'flood':
+                        markerColor = '#4361ee';
+                        iconHtml = '<i class="fas fa-water"></i>';
+                        break;
+                    case 'earthquake':
+                        markerColor = '#6f42c1';
+                        iconHtml = '<i class="fas fa-mountain"></i>';
+                        break;
+                }
+                
+                // Create a custom icon
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div class="incident-marker marker-${incident.type}">${iconHtml}</div>`,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15]
+                });
+                
+                // Add marker to map
+                const marker = L.marker(incident.position, { icon: icon }).addTo(map);
+                
+                // Bind popup to marker
+                marker.bindPopup(`
+                    <strong>${incident.title}</strong><br>
+                    ${incident.description}<br>
+                    <em>Priority: ${incident.priority}</em>
+                `);
+            });
+            
+            return map;
+        }
+        
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize the map
+            const map = initMap();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Load sample data
+            loadSampleData();
+            
+            // Show public view by default
+            showView('public');
+        });
+        
+        function setupEventListeners() {
+            // Navigation links
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const view = this.getAttribute('data-view');
+                    if (view) {
+                        showView(view);
+                    }
+                });
+            });
+            
+            // View toggles
+            document.getElementById('map-toggle').addEventListener('click', function() {
+                setActiveToggle(this, 'map');
+            });
+            
+            document.getElementById('list-toggle').addEventListener('click', function() {
+                setActiveToggle(this, 'list');
+            });
+            
+            // Modal controls
+            document.getElementById('report-btn').addEventListener('click', function() {
+                showModal('report');
+            });
+            
+            document.getElementById('login-btn').addEventListener('click', function() {
+                showModal('login');
+            });
+            
+            document.getElementById('login-submit').addEventListener('click', function() {
+                simulateLogin();
+            });
+            
+            document.getElementById('report-submit').addEventListener('click', function() {
+                submitReport();
+            });
+            
+            // Modal close buttons
+            document.getElementById('login-close').addEventListener('click', function() {
+                hideModal('login');
+            });
+            
+            document.getElementById('report-close').addEventListener('click', function() {
+                hideModal('report');
+            });
+            
+            // Alert close button
+            document.getElementById('alert-close').addEventListener('click', function() {
+                document.getElementById('alert-banner').style.display = 'none';
+            });
+        }
+        
+        function showView(viewName) {
+            // Hide all views
+            document.querySelectorAll('.view').forEach(view => {
+                view.classList.add('hidden');
+            });
+            
+            // Show the selected view
+            document.getElementById(`${viewName}-view`).classList.remove('hidden');
+            
+            // Update navigation
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            document.querySelector(`.nav-link[data-view="${viewName}"]`).classList.add('active');
+            
+            // If authorized view, check if user is logged in
+            if (viewName === 'authorized' && !isLoggedIn()) {
+                showModal('login');
+                showView('public');
+            }
+        }
+        
+        function setActiveToggle(button, viewType) {
+            // Remove active class from all toggle buttons
+            document.querySelectorAll('.toggle-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Add active class to clicked button
+            button.classList.add('active');
+            
+            // Here you would switch between map and list views
+            console.log(`Switched to ${viewType} view`);
+        }
+        
+        function showModal(modalName) {
+            document.getElementById(`${modalName}-modal`).style.display = 'flex';
+        }
+        
+        function hideModal(modalName) {
+            document.getElementById(`${modalName}-modal`).style.display = 'none';
+        }
+        
+        function isLoggedIn() {
+            // In a real app, this would check authentication status
+            return localStorage.getItem('userLoggedIn') === 'true';
+        }
+        
+        function simulateLogin() {
+            const agency = document.getElementById('agency').value;
+            const username = document.getElementById('username').value;
+            
+            if (!agency || !username) {
+                alert('Please select an agency and enter a username');
+                return;
+            }
+            
+            // Simulate successful login
+            localStorage.setItem('userLoggedIn', 'true');
+            localStorage.setItem('userAgency', agency);
+            localStorage.setItem('username', username);
+            
+            // Update UI
+            document.getElementById('login-btn').style.display = 'none';
+            document.getElementById('user-menu').style.display = 'block';
+            document.getElementById('auth-link').style.display = 'block';
+            
+            // Hide login modal
+            hideModal('login');
+            
+            // Show success message
+            alert(`Login successful! Welcome, ${username} from ${agency}.`);
+        }
+        
+        function submitReport() {
+            const type = document.getElementById('incident-type').value;
+            const priority = document.getElementById('priority').value;
+            const location = document.getElementById('location').value;
+            const description = document.getElementById('description').value;
+            
+            if (!type || !priority || !location || !description) {
+                alert('Please fill all required fields');
+                return;
+            }
+            
+            // Create new incident
+            const newIncident = {
+                id: Date.now(),
+                type: type,
+                priority: priority,
+                title: type.charAt(0).toUpperCase() + type.slice(1) + ' Emergency',
+                location: location,
+                time: 'Just now',
+                description: description
+            };
+            
+            // Save to local storage (in a real app, this would go to a server)
+            let incidents = JSON.parse(localStorage.getItem('incidents') || '[]');
+            incidents.push(newIncident);
+            localStorage.setItem('incidents', JSON.stringify(incidents));
+            
+            // Update UI
+            addIncidentToList(newIncident);
+            
+            // Hide modal and reset form
+            hideModal('report');
+            document.querySelector('.report-form').reset();
+            
+            // Show confirmation
+            alert('Incident report submitted! It will be reviewed by authorities.');
+        }
+        
+        function loadSampleData() {
+            // Sample incidents data
+            const sampleIncidents = [
+                {
+                    id: 1,
+                    type: 'medical',
+                    priority: 'high',
+                    title: 'Medical Emergency',
+                    location: 'Delhi',
+                    time: '15 min ago',
+                    description: 'COVID care center at full capacity'
+                },
+                {
+                    id: 2,
+                    type: 'accident',
+                    priority: 'high',
+                    title: 'Major Traffic Accident',
+                    location: 'Mumbai',
+                    time: '45 min ago',
+                    description: 'Multi-vehicle collision on Eastern Express Highway'
+                },
+                {
+                    id: 3,
+                    type: 'fire',
+                    priority: 'high',
+                    title: 'Factory Fire',
+                    location: 'Chennai',
+                    time: '1 hr ago',
+                    description: 'Chemical factory fire, evacuations underway'
+                },
+                {
+                    id: 4,
+                    type: 'flood',
+                    priority: 'medium',
+                    title: 'Flood Alert',
+                    location: 'Kerala',
+                    time: '2 hrs ago',
+                    description: 'Monsoon flooding in low-lying areas'
+                }
+            ];
+            
+            // Load incidents from local storage or use sample data
+            let incidents = JSON.parse(localStorage.getItem('incidents') || '[]');
+            if (incidents.length === 0) {
+                incidents = sampleIncidents;
+                localStorage.setItem('incidents', JSON.stringify(incidents));
+            }
+            
+            // Render incidents
+            incidents.forEach(incident => {
+                addIncidentToList(incident);
+            });
+        }
+        
+        function addIncidentToList(incident) {
+            const list = document.getElementById('incident-list');
+            const item = document.createElement('div');
+            
+            item.className = `incident-item incident-${incident.type}`;
+            item.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h4>${incident.title}</h4>
+                    <span class="priority-${incident.priority}">${incident.priority}</span>
+                </div>
+                <p>${incident.location} • ${incident.time}</p>
+            `;
+            
+            // Add click event
+            item.addEventListener('click', () => {
+                showIncidentDetails(incident);
+            });
+            
+            list.appendChild(item);
+        }
+        
+        function showIncidentDetails(incident) {
+            alert(`Incident Details:\nType: ${incident.title}\nLocation: ${incident.location}\nTime: ${incident.time}\nPriority: ${incident.priority}\n\n${incident.description}`);
+        }
+    </script>
+</body>
+</html>
